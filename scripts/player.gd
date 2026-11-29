@@ -27,10 +27,13 @@ var _modulate_temporal := false
 @onready var anim: AnimatedSprite2D = $AnimatedSprite2D
 @onready var attack_hitbox: Area2D = $AttackHitbox
 
+var spawn_position: Vector2
+
 var current_state: String = "idle"
 
 func _ready() -> void:
 	add_to_group("player")
+	spawn_position = global_position
 	attack_hitbox.monitoring = false
 	attack_hitbox.monitorable = false
 
@@ -54,6 +57,7 @@ func _physics_process(delta: float) -> void:
 	if jump_buffer_timer > 0 and coyote_timer > 0:
 		velocity.y = JUMP_VELOCITY
 		jump_buffer_timer = 0
+		coyote_timer = 0
 		_is_jumping = true
 
 	# Gravidade
@@ -61,21 +65,21 @@ func _physics_process(delta: float) -> void:
 		velocity.y += gravity * delta
 
 	# Time slow (apenas inimigos, não Engine.time_scale)
-	if Input.is_action_pressed("time_slow") and GameManager.time_energy >= TIME_SLOW_COST and time_slow_cooldown_timer <= 0:
-		GameManager.time_energy -= TIME_SLOW_COST * delta
+	if Input.is_action_just_pressed("time_slow") and time_slow_timer <= 0 and time_slow_cooldown_timer <= 0 and GameManager.spend_time(TIME_SLOW_COST):
 		time_slow_timer = TIME_SLOW_DURATION
 		_modulate_temporal = true
+	if time_slow_timer > 0:
+		time_slow_timer = maxf(0.0, time_slow_timer - delta)
 		_aplicar_time_slow_inimigos(0.35)
-	else:
-		time_slow_timer -= delta
 		if time_slow_timer <= 0:
 			_modulate_temporal = false
+			time_slow_cooldown_timer = TIME_SLOW_COOLDOWN
 			_aplicar_time_slow_inimigos(1.0)
-
-	if time_slow_cooldown_timer > 0:
-		time_slow_cooldown_timer -= delta
-
-	GameManager.regen_time(delta)
+	else:
+		time_slow_cooldown_timer = maxf(0.0, time_slow_cooldown_timer - delta)
+		GameManager.regen_time(delta)
+	if not is_attacking and not is_hurt:
+		modulate = Color(0.65, 0.95, 1.0) if _modulate_temporal else Color.WHITE
 
 	# Ataque
 	attack_cooldown = max(0.0, attack_cooldown - delta)
@@ -102,6 +106,7 @@ func _attack() -> void:
 	is_attacking = true
 	attack_cooldown = ATTACK_COOLDOWN
 	anim.play("attack")
+	attack_hitbox.scale.x = -1.0 if anim.flip_h else 1.0
 	attack_hitbox.monitoring = true
 	attack_hitbox.monitorable = true
 	# Efeito visual de ataque (flash rápido)
@@ -120,6 +125,10 @@ func take_damage(amount: int, knockback: Vector2) -> void:
 	is_hurt = true
 	GameManager.player_health = max(0, GameManager.player_health - amount)
 	velocity = knockback
+	if GameManager.player_health <= 0:
+		is_hurt = false
+		die()
+		return
 	anim.play("hurt")
 	modulate = Color(1, 0.3, 0.3)
 	await get_tree().create_timer(0.5).timeout
@@ -128,6 +137,9 @@ func take_damage(amount: int, knockback: Vector2) -> void:
 
 func die() -> void:
 	is_dead = true
+	time_slow_timer = 0.0
+	_modulate_temporal = false
+	_aplicar_time_slow_inimigos(1.0)
 	anim.play("death")
 	velocity = Vector2(0, -200)
 	print("[PLAYER] Morte. Respawn em checkpoint.")
@@ -137,7 +149,8 @@ func die() -> void:
 func _respawn() -> void:
 	is_dead = false
 	modulate = Color(1, 1, 1)
-	position = Vector2(100, 200)
+	global_position = spawn_position
+	GameManager.player_health = GameManager.player_max_health
 	velocity = Vector2.ZERO
 	anim.play("idle")
 
