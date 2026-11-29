@@ -10,6 +10,7 @@ var start_pressed := false
 func _ready() -> void:
     print("[INIT] Inicializando tela principal.")
     print("[RENDER] Resolução lógica: %dx%d." % [960, 540])
+    _style_menu()
     button.pressed.connect(_on_start_pressed)
     button.mouse_entered.connect(_on_hover)
     button.mouse_exited.connect(_on_exit)
@@ -27,7 +28,7 @@ func _process(delta: float) -> void:
     if gear:
         gear.rotation += delta * 0.5
     if parallax:
-        parallax.scroll_offset.x -= 20.0 * delta
+        parallax.scroll_offset.x -= 3.0 * delta
 
 func _on_hover() -> void:
     button.scale = Vector2(1.05, 1.05)
@@ -55,4 +56,26 @@ func _on_credits() -> void:
 
 func _on_quit() -> void:
     print("[UI] Saindo do jogo.")
-    get_tree().quit()
+    if not OS.has_feature("web"):
+        get_tree().quit()
+func _style_menu() -> void:
+    var gold := Color("#e8c481")
+    $Title.add_theme_color_override("font_color", gold)
+    $Title.add_theme_color_override("font_shadow_color", Color("#5c391c"))
+    $Title.add_theme_constant_override("shadow_offset_y", 3)
+    for b in [$StartButton, $SettingsButton, $CreditsButton, $QuitButton]:
+        b.pivot_offset = b.size / 2
+        b.add_theme_color_override("font_color", Color("#f6e6c5"))
+        b.add_theme_color_override("font_hover_color", Color.WHITE)
+        for state in ["normal", "hover", "pressed", "focus"]:
+            var style := StyleBoxFlat.new()
+            style.bg_color = Color("#10273d") if state == "normal" else Color("#4b3926")
+            style.border_color = gold if state != "normal" or b == button else Color("#8b795a")
+            style.set_border_width_all(2)
+            style.set_corner_radius_all(6)
+            style.shadow_color = Color(0.8, 0.55, 0.2, 0.35) if state != "normal" else Color(0, 0, 0, 0.4)
+            style.shadow_size = 5
+            b.add_theme_stylebox_override(state, style)
+    if OS.has_feature("web"):
+        $QuitButton.hide()
+    button.grab_focus()
