@@ -10,6 +10,7 @@ var start_pressed := false
 func _ready() -> void:
     print("[INIT] Inicializando tela principal.")
     print("[RENDER] Resolução lógica: %dx%d." % [960, 540])
+    _rebuild_layout()
     _style_menu()
     button.pressed.connect(_on_start_pressed)
     button.mouse_entered.connect(_on_hover)
@@ -79,3 +80,53 @@ func _style_menu() -> void:
     if OS.has_feature("web"):
         $QuitButton.hide()
     button.grab_focus()
+
+func _rebuild_layout() -> void:
+    var shade := ColorRect.new()
+    shade.color = Color(0.015, 0.045, 0.12, 0.58)
+    shade.size = Vector2(960, 540)
+    shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(shade)
+    move_child(shade, 1)
+    $Title.position = Vector2(35, 36)
+    $Title.size = Vector2(430, 60)
+    $Title.add_theme_font_override("font", ThemeDB.fallback_font)
+    $Title.add_theme_font_size_override("font_size", 46)
+    $Subtitle.position = Vector2(35, 100)
+    $Subtitle.size = Vector2(430, 30)
+    $Subtitle.text = "— Lira —"
+    $Subtitle.add_theme_font_override("font", ThemeDB.fallback_font)
+    $Subtitle.add_theme_font_size_override("font_size", 26)
+    var story := Label.new()
+    story.text = "As Engrenagens do Tempo se partiram.\nLira, a última guardiã, deve restaurar\nAethelgard antes que o último segundo desapareça."
+    story.position = Vector2(35, 140)
+    story.size = Vector2(430, 72)
+    story.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    story.add_theme_font_size_override("font_size", 17)
+    add_child(story)
+    lira.position = Vector2(745, 365)
+    lira.scale = Vector2(3, 3)
+    lira.flip_h = true
+    var controls := Button.new()
+    controls.text = "Controles"
+    add_child(controls)
+    controls.pressed.connect(func():
+        var dialog := AcceptDialog.new()
+        dialog.title = "Controles"
+        dialog.dialog_text = "A/D ou setas: mover | Espaço: saltar\nJ: espada | Q: tempo | R: dash\nGamepad e botões de toque disponíveis."
+        add_child(dialog)
+        dialog.popup_centered()
+    )
+    var buttons := [button, controls, $SettingsButton, $CreditsButton, $QuitButton]
+    for i in range(buttons.size()):
+        var b: Button = buttons[i]
+        b.position = Vector2(105, 225 + i * 48)
+        b.size = Vector2(290, 40)
+        b.add_theme_font_override("font", ThemeDB.fallback_font)
+        b.add_theme_font_size_override("font_size", 21)
+    var style := StyleBoxFlat.new()
+    style.bg_color = Color("#10273d")
+    style.border_color = Color("#e8c481")
+    style.set_border_width_all(2)
+    style.set_corner_radius_all(6)
+    controls.add_theme_stylebox_override("normal", style)
