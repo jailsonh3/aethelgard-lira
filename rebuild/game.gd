@@ -4,6 +4,12 @@ var ui: CanvasLayer
 var hero: CharacterBody2D
 var sprite: AnimatedSprite2D
 var hud: Label
+var health_bar: ProgressBar
+var time_bar: ProgressBar
+var touch_nodes: Array[Node] = []
+var checkpoint := Vector2(100,380)
+var touch_visible := true
+var test_mode := false
 var portal: Sprite2D
 var frames := SpriteFrames.new()
 var playing := false
@@ -48,8 +54,13 @@ func _ready() -> void:
 		frames.set_animation_loop(spec[0],spec[0] in ["idle","walk"])
 		for i in range(spec[1]):
 			frames.add_frame(spec[0],tex("lira/%s_%02d"%[spec[0],i]))
-	menu()
+	test_mode = "--gameplay-test" in OS.get_cmdline_user_args()
+	if test_mode:
+		call_deferred("_gameplay_test")
+	else:
+		menu()
 func reset_scene() -> void:
+	touch_nodes.clear()
 	for n in get_children():
 		remove_child(n)
 		n.queue_free()
@@ -116,12 +127,13 @@ func background() -> void:
 	moon.material=mm
 	layer.add_child(moon)
 	for i in range(6):
-		var s:=art("terrain/island",Vector2(85+i*174,170+sin(i*2.0)*88),Vector2(230,130),layer)
+		var s:=art(["terrain/island","terrain/island2","terrain/island3"][i%3],Vector2(85+i*174,170+sin(i*2.0)*88),Vector2(200,115),layer)
+		art("terrain/ruin",s.position-Vector2(0,65),Vector2(90,50),layer).modulate=Color(0.6,0.75,1,0.7)
 		s.modulate=Color(0.63,0.78,1,0.68)
 		var tw:=s.create_tween().set_loops()
 		tw.tween_property(s,"position:y",s.position.y+8,3.0).set_trans(Tween.TRANS_SINE)
 		tw.tween_property(s,"position:y",s.position.y,3.0).set_trans(Tween.TRANS_SINE)
-	var g:=art("terrain/gear",Vector2(785,100),Vector2(280,280),layer)
+	var g:=art("terrain/clockface",Vector2(785,100),Vector2(235,235),layer)
 	g.modulate=Color(1,0.88,0.6,0.5)
 	g.create_tween().set_loops().tween_property(g,"rotation",TAU,38.0).from(0.0)
 func menu() -> void:
@@ -168,18 +180,25 @@ func resume_game() -> void:
 		gears=0
 	hp=5
 	start_stage()
-func platform(x: float,y: float,w: float) -> void:
+func platform(x: float,y: float,w: float, elevated: bool=false) -> void:
 	var body:=StaticBody2D.new()
-	body.position=Vector2(x+w/2,y+24)
+	body.position=Vector2(x+w/2,y+12)
 	world.add_child(body)
 	var c:=CollisionShape2D.new()
 	var shape:=RectangleShape2D.new()
-	shape.size=Vector2(w,48)
+	shape.size=Vector2(w,24)
 	c.shape=shape
+	c.one_way_collision=elevated
 	body.add_child(c)
 	for i in range(ceili(w/64.0)):
 		var width:=minf(64,w-i*64)
-		art("terrain/grass",Vector2(x+i*64+width/2,y+32),Vector2(width,64))
+		art("terrain/grass" if i%3!=1 else "terrain/ledge",Vector2(x+i*64+width/2,y+12),Vector2(width,24))
+		if i%3==0:
+			art("terrain/vine",Vector2(x+i*64+25,y+46),Vector2(55,65)).z_index=-1
+		if i%4==1:
+			art("terrain/flowers",Vector2(x+i*64+28,y-7),Vector2(45,18))
+	for j in range(floori(w/112.0)):
+		art("terrain/bridge",Vector2(x+j*112+56,y+60),Vector2(112,100)).z_index=-2
 func start_stage() -> void:
 	reset_scene()
 	background()
@@ -195,12 +214,13 @@ func start_stage() -> void:
 	invul=0
 	playing=true
 	paused_game=false
-	for p in [[0,430,640],[700,430,550],[1310,430,650],[280,325,190],[820,315,220],[1430,310,190]]:
-		platform(p[0],p[1],p[2])
+	var layouts := [[[0,430,640],[700,430,550],[1310,430,650],[280,310,190],[820,300,220],[1430,305,190]],[[0,430,520],[580,430,620],[1260,430,700],[220,305,185],[690,295,220],[1370,300,220]],[[0,430,1960],[320,310,180],[980,300,220],[1500,310,180]]]
+	for p in layouts[stage]:
+		platform(p[0],p[1],p[2],p[1]<430)
 	for x in [200,950,1650]:
 		art("terrain/arch",Vector2(x,350),Vector2(120,160))
 		art("terrain/banner",Vector2(x+65,350),Vector2(40,85))
-	art("actors/smith" if stage==1 else "actors/sage",Vector2(350,279),Vector2(70,90))
+	art("actors/smith" if stage==1 else "actors/sage",Vector2(350,265),Vector2(70,90))
 	for x in ([490,1150] if stage==2 else [490]):
 		switches.append(Vector2(x,405))
 		art("terrain/lever",Vector2(x,405),Vector2(45,50))
@@ -215,13 +235,13 @@ func start_stage() -> void:
 	world.add_child(hero)
 	var c:=CollisionShape2D.new()
 	var shape:=RectangleShape2D.new()
-	shape.size=Vector2(28,60)
+	shape.size=Vector2(26,58)
 	c.shape=shape
 	hero.add_child(c)
 	sprite=AnimatedSprite2D.new()
 	sprite.sprite_frames=frames
-	sprite.scale=Vector2(0.58,0.58)
-	sprite.position=Vector2(0,-19.3)
+	sprite.scale=Vector2(0.62,0.62)
+	sprite.position=Vector2(0,-23.7)
 	hero.add_child(sprite)
 	sprite.play("idle")
 	var camera:=Camera2D.new()
@@ -231,8 +251,9 @@ func start_stage() -> void:
 	camera.limit_top=0
 	camera.limit_bottom=540
 	hero.add_child(camera)
-	hud=label("",Vector2(18,12),19)
-	for spec in [["left","◀",70,465],["right","▶",150,465],["jump","↑",900,465],["attack","J",815,465],["slow","Q",900,380],["dash","R",815,380],["interact","E",730,465],["pulse","F",730,380],["pause","Ⅱ",920,37]]:
+	_build_hud()
+	checkpoint=Vector2(100,380)
+	for spec in [["left","<",65,480],["right",">",145,480],["jump","^",900,480],["attack","J",815,480],["slow","Q",900,395],["dash",">>",815,395],["interact","E",730,480],["pulse","F",730,395],["pause","II",920,37]]:
 		touch(spec[0],spec[1],Vector2(spec[2],spec[3]))
 func touch(action: String,title: String,pos: Vector2) -> void:
 	var b:=TouchScreenButton.new()
@@ -241,8 +262,11 @@ func touch(action: String,title: String,pos: Vector2) -> void:
 	var s:=CircleShape2D.new()
 	s.radius=34
 	b.shape=s
-	b.shape_centered=false
+	b.shape_centered=true
+	b.passby_press=true
 	ui.add_child(b)
+	touch_nodes.append(b)
+	b.visible=touch_visible
 	var panel:=Panel.new()
 	panel.position=Vector2(-34,-34)
 	panel.size=Vector2(68,68)
@@ -257,6 +281,17 @@ func touch(action: String,title: String,pos: Vector2) -> void:
 	l.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	l.add_theme_font_size_override("font_size",26)
 	panel.add_child(l)
+	var icons := {"attack":"icons/sword","slow":"icons/watch","pulse":"icons/crystal","interact":"terrain/lever","dash":"effects/dash_03","pause":"terrain/gear"}
+	if icons.has(action):
+		l.hide()
+		var icon:=TextureRect.new()
+		icon.texture=tex(icons[action])
+		icon.position=Vector2(12,12)
+		icon.size=Vector2(44,44)
+		icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		panel.add_child(icon)
 	b.pressed.connect(func(): panel.modulate=Color(1.5,1.4,0.8))
 	b.released.connect(func(): panel.modulate=Color.WHITE)
 func effect(name: String,pos: Vector2,sz: Vector2,flip: bool=false) -> void:
@@ -277,7 +312,8 @@ func effect(name: String,pos: Vector2,sz: Vector2,flip: bool=false) -> void:
 	a.play("fx")
 func _physics_process(dt: float) -> void:
 	if not playing: return
-	if Input.is_action_just_pressed("pause"): paused_game=not paused_game
+	if Input.is_action_just_pressed("pause"):
+		paused_game=not paused_game
 	if paused_game: return
 	var dir:=Input.get_axis("left","right")
 	if dir!=0: facing=signf(dir)
@@ -300,7 +336,7 @@ func _physics_process(dt: float) -> void:
 		cooldown=0.7
 		effect("dash",hero.position,Vector2(130,78),facing<0)
 	if buffer>0 and coyote>0:
-		hero.velocity.y=-430
+		hero.velocity.y=-535
 		buffer=0
 		coyote=0
 	if Input.is_action_just_released("jump") and hero.velocity.y<-180: hero.velocity.y=-180
@@ -309,7 +345,7 @@ func _physics_process(dt: float) -> void:
 	if dash>0: hero.velocity=Vector2(facing*500,0)
 	hero.move_and_slide()
 	if hero.position.y>650:
-		hero.position=Vector2(100,380)
+		hero.position=checkpoint
 		hero.velocity=Vector2.ZERO
 		hp-=1
 	if Input.is_action_just_pressed("attack") and attack<=0:
@@ -331,7 +367,7 @@ func _physics_process(dt: float) -> void:
 		if e.hp<=0: continue
 		var n: Sprite2D=e.node
 		var delta:=hero.position.x-n.position.x
-		if absf(delta)<300: n.position.x+=signf(delta)*dt*(28 if slow>0 else 85)
+		if absf(delta)<300: n.position.x=clampf(n.position.x+signf(delta)*dt*(28 if slow>0 else 85),e.origin-100,e.origin+100)
 		if n.position.distance_to(hero.position)<45 and invul<=0:
 			hp-=1
 			invul=1.2
@@ -346,7 +382,9 @@ func _physics_process(dt: float) -> void:
 		if e.hp>0: defeated=false
 	var ready:=defeated and active.size()==switches.size()
 	portal.modulate=Color.WHITE if ready else Color(0.45,0.5,0.65)
-	hud.text="%s  |  ♥ %d/5  |  Tempo %d%%  |  Engrenagens %d/4\nMecanismos %d/%d • %s"%[names[stage],hp,int(energy),gears,active.size(),switches.size(),"Portal aberto" if ready else "Derrote os guardiões e ative as alavancas"]
+	hud.text="%s | Engrenagens %d/4\nMecanismos %d/%d - %s"%[names[stage],gears,active.size(),switches.size(),"Portal aberto" if ready else "Ative os relógios e derrote os guardiões"]
+	health_bar.value=hp
+	time_bar.value=energy
 	if hp<=0:
 		hp=5
 		start_stage.call_deferred()
@@ -375,3 +413,84 @@ func strike(distance: float,damage: int) -> void:
 			effect("hit",n.position,Vector2(80,80))
 			if e.hp<=0: n.hide()
 			else: n.position.x+=facing*35
+
+func _build_hud() -> void:
+	var panel:=Panel.new()
+	panel.position=Vector2(12,10)
+	panel.size=Vector2(440,108)
+	panel.add_theme_stylebox_override("panel",style_box(8))
+	panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	ui.add_child(panel)
+	art("icons/portrait",Vector2(42,43),Vector2(42,52),ui)
+	hud=label("",Vector2(73,15),16)
+	health_bar=ProgressBar.new()
+	health_bar.position=Vector2(75,63)
+	health_bar.size=Vector2(175,13)
+	health_bar.max_value=5
+	health_bar.show_percentage=false
+	var red:=StyleBoxFlat.new()
+	red.bg_color=Color("ed6d76")
+	health_bar.add_theme_stylebox_override("fill",red)
+	ui.add_child(health_bar)
+	time_bar=ProgressBar.new()
+	time_bar.position=Vector2(75,85)
+	time_bar.size=Vector2(175,13)
+	time_bar.show_percentage=false
+	var blue:=StyleBoxFlat.new()
+	blue.bg_color=Color("60d9e8")
+	time_bar.add_theme_stylebox_override("fill",blue)
+	ui.add_child(time_bar)
+	label("Vida",Vector2(260,57),15)
+	label("Tempo",Vector2(260,79),15)
+	var toggle:=Button.new()
+	toggle.text="Touch"
+	toggle.position=Vector2(810,14)
+	toggle.size=Vector2(72,36)
+	ui.add_child(toggle)
+	toggle.pressed.connect(func():
+		touch_visible=not touch_visible
+		for n in touch_nodes:
+			if n.action!="pause": n.visible=touch_visible
+	)
+func _gameplay_test() -> void:
+	new_game()
+	for i in range(45): await get_tree().physics_frame
+	if not hero.is_on_floor():
+		push_error("TEST FAIL: spawn not grounded")
+		get_tree().quit(1)
+		return
+	var start_x:=hero.position.x
+	Input.action_press("right")
+	for i in range(45): await get_tree().physics_frame
+	Input.action_release("right")
+	if hero.position.x<start_x+100:
+		push_error("TEST FAIL: horizontal movement")
+		get_tree().quit(1)
+		return
+	var ground_y:=hero.position.y
+	Input.action_press("jump")
+	var top:=ground_y
+	for i in range(25):
+		await get_tree().physics_frame
+		top=minf(top,hero.position.y)
+	Input.action_release("jump")
+	if ground_y-top<95:
+		push_error("TEST FAIL: jump clearance")
+		get_tree().quit(1)
+		return
+	for i in range(60): await get_tree().physics_frame
+	if not hero.is_on_floor():
+		push_error("TEST FAIL: landing")
+		get_tree().quit(1)
+		return
+	var old_energy:=energy
+	Input.action_press("slow")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_release("slow")
+	if energy>=old_energy or slow<=0:
+		push_error("TEST FAIL: temporal action")
+		get_tree().quit(1)
+		return
+	print("GAMEPLAY TEST PASS: spawn, movement, jump, landing, temporal action")
+	get_tree().quit()
