@@ -25,7 +25,7 @@ jobs:
           cp -a /tmp/godot-templates/templates/. "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
       - name: Prepare original artwork
         run: |
-          python -m pip install pillow numpy
+          python -m pip install pillow numpy scipy
           python rebuild/tools/prepare_assets.py
       - name: Import project
         run: godot --headless --editor --path rebuild --import
@@ -40,6 +40,12 @@ jobs:
         run: |
           godot --headless --path rebuild --quit-after 60 2>&1 | tee /tmp/godot-smoke.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-smoke.log; then exit 1; fi
+      - name: Test gameplay physics and inputs
+        run: |
+          set -o pipefail
+          timeout 60 godot --headless --path rebuild -- --gameplay-test 2>&1 | tee /tmp/gameplay.log
+          grep -q 'GAMEPLAY TEST PASS' /tmp/gameplay.log
+          if grep -E 'SCRIPT ERROR|Parse Error|TEST FAIL' /tmp/gameplay.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: aethelgard-godot-web
