@@ -1,7 +1,7 @@
-name: Godot Web preview
+name: Godot rebuild Web preview
 on:
   push:
-    branches: [feature/aethelgard-v4]
+    branches: [feature/godot-rebuild]
   workflow_dispatch:
 permissions:
   contents: read
