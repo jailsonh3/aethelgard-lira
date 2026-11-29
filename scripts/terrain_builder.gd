@@ -33,21 +33,25 @@ var terrain_tiles: Array = [
 
 func _ready() -> void:
 	var texture: Texture2D = load(tileset_path)
-	var offset_y: float = 280.0
+	var offset_y: float = 400.0
 	for pos in terrain_tiles:
 		var sprite: Sprite2D = Sprite2D.new()
-		sprite.texture = texture
+		var atlas := AtlasTexture.new()
+		atlas.atlas = texture
+		atlas.region = Rect2(0, 0, 16, 16)
+		sprite.texture = atlas
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		# Usar o tile do atlas (região 16x16)
 		# Como não podemos definir região facilmente sem AtlasTexture,
 		# usamos a textura inteira com escala ajustada
 		sprite.scale = Vector2(2, 2)
-		sprite.position = Vector2(pos.x * 32, pos.y * 32 + offset_y)
+		sprite.position = Vector2(pos.x * 32, offset_y - pos.y * 32)
 		add_child(sprite)
 		
 		# Colisão para tiles sólidos (chão e plataformas)
 		if pos.y == 0 or pos.y == 3 or pos.y == 4:
 			var body: StaticBody2D = StaticBody2D.new()
-			body.position = Vector2(pos.x * 32, pos.y * 32 + offset_y)
+			body.position = Vector2(pos.x * 32, offset_y - pos.y * 32)
 			var shape: RectangleShape2D = RectangleShape2D.new()
 			shape.size = Vector2(32, 32)
 			var col: CollisionShape2D = CollisionShape2D.new()
