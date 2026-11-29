@@ -16,7 +16,7 @@ func _on_body_entered(body: Node) -> void:
 	if not monitoring:
 		return
 	if body.is_in_group("enemies"):
-		var dir: int = sign(global_position.x - body.global_position.x)
+		var dir: float = signf(body.global_position.x - global_position.x)
 		if dir == 0:
 			dir = 1
 		body.take_damage(damage, Vector2(dir * knockback.x, knockback.y))
