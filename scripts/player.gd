@@ -34,6 +34,7 @@ var current_state: String = "idle"
 func _ready() -> void:
 	add_to_group("player")
 	spawn_position = global_position
+	_configure_inputs()
 	attack_hitbox.monitoring = false
 	attack_hitbox.monitorable = false
 
@@ -91,9 +92,12 @@ func _physics_process(delta: float) -> void:
 	var dir := Input.get_axis("move_left", "move_right")
 
 	if not is_attacking and not is_hurt:
-		velocity.x = dir * speed
+		velocity.x = move_toward(velocity.x, dir * speed, (1800.0 if dir != 0 else 2200.0) * delta)
 
 	move_and_slide()
+	if global_position.y > spawn_position.y + 700:
+		die()
+		return
 	_update_anim(dir)
 
 func _aplicar_time_slow_inimigos(fator: float) -> void:
@@ -169,7 +173,8 @@ func _update_anim(dir: float) -> void:
 		return
 
 	if not is_on_floor():
-		anim.play("jump")
+		if anim.animation != "jump":
+			anim.play("jump")
 	elif dir != 0:
 		var run_anim := "run" if Input.is_action_pressed("run") else "walk"
 		if anim.animation != run_anim:
@@ -180,3 +185,25 @@ func _update_anim(dir: float) -> void:
 
 	if dir != 0 and not is_attacking and not is_hurt:
 		anim.flip_h = dir < 0
+func _configure_inputs() -> void:
+	for pair in [["move_left", KEY_LEFT], ["move_right", KEY_RIGHT], ["jump", KEY_W], ["time_slow", KEY_K]]:
+		var event := InputEventKey.new()
+		event.physical_keycode = pair[1]
+		if not InputMap.action_has_event(pair[0], event):
+			InputMap.action_add_event(pair[0], event)
+	for pair in [["move_left", JOY_BUTTON_DPAD_LEFT], ["move_right", JOY_BUTTON_DPAD_RIGHT], ["jump", JOY_BUTTON_A], ["attack", JOY_BUTTON_X], ["time_slow", JOY_BUTTON_Y], ["run", JOY_BUTTON_RIGHT_SHOULDER]]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = pair[1]
+		if not InputMap.action_has_event(pair[0], event):
+			InputMap.action_add_event(pair[0], event)
+	for pair in [["move_left", -1.0], ["move_right", 1.0]]:
+		var event := InputEventJoypadMotion.new()
+		event.axis = JOY_AXIS_LEFT_X
+		event.axis_value = pair[1]
+		InputMap.action_set_deadzone(pair[0], 0.2)
+		if not InputMap.action_has_event(pair[0], event):
+			InputMap.action_add_event(pair[0], event)
+	var mouse := InputEventMouseButton.new()
+	mouse.button_index = MOUSE_BUTTON_LEFT
+	if not InputMap.action_has_event("attack", mouse):
+		InputMap.action_add_event("attack", mouse)
