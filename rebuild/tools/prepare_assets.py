@@ -1,4 +1,5 @@
 from PIL import Image
+from scipy.ndimage import binary_propagation, binary_fill_holes, label, distance_transform_edt
 from pathlib import Path
 import urllib.request
 import numpy as np
@@ -20,8 +21,18 @@ def clean(im):
  a=np.array(im)
  rgb=a[:,:,:3].astype(float)
  sat=rgb.max(2)-rgb.min(2)
- if np.mean(a[:,:,3]<240)<0.05:
-  a[:,:,3]=np.minimum(a[:,:,3],np.clip((sat-7)*12,0,255).astype('uint8'))
+ light=rgb.mean(2)
+ # Remove border-connected pale matte even when the input already has partial alpha.
+ candidate=(sat<43)&(light>112)
+ candidate |= a[:,:,3]<20
+ seed=np.zeros(candidate.shape,bool)
+ seed[0,:]=candidate[0,:]; seed[-1,:]=candidate[-1,:]
+ seed[:,0]=candidate[:,0]; seed[:,-1]=candidate[:,-1]
+ bg=binary_propagation(seed,mask=candidate)
+ a[bg,3]=0
+ a[(sat<24)&(light>150)&(a[:,:,3]<220),3]=0
+ a[a[:,:,3]<40,3]=0
+ # Remove tiny detached dust from opaque character crops.
  return Image.fromarray(a)
 def save(im,name,canvas=False):
  p=root/'assets'/(name+'.png')
@@ -30,7 +41,8 @@ def save(im,name,canvas=False):
   im=clean(im)
   b=im.getbbox()
   if b: im=im.crop(b)
-  im.thumbnail((260,170))
+  # Preserve the common source pixel scale; do not normalize every pose independently.
+  if im.width>268 or im.height>180: im.thumbnail((268,180),Image.Resampling.LANCZOS)
   out=Image.new('RGBA',(280,200))
   out.alpha_composite(im,((280-im.width)//2,185-im.height))
   im=out
@@ -49,6 +61,10 @@ for name,box in {'sage':(.01,.478,.13,.64),'smith':(.133,.478,.278,.64),'fragmen
 t=source('terrain')
 for name,box in {'grass':(.093,.01,.172,.095),'stone':(.008,.008,.087,.095),'arch':(.005,.228,.16,.392),'banner':(.01,.4,.066,.51),'island':(.008,.518,.246,.611),'portal':(.134,.608,.234,.716),'gear':(.34,.729,.385,.775),'lever':(.455,.727,.501,.777),'hourglass':(.598,.814,.65,.876)}.items():
  save(crop(t,box),'terrain/'+name)
+for name,box in {'bridge':(.382,.423,.548,.509),'ledge':(.126,.184,.225,.219),'vine':(.012,.882,.12,.979),'stairs':(.69,.327,.836,.409),'clockface':(.01,.722,.105,.82),'ruin':(.866,.245,.992,.322),'flowers':(.711,.886,.785,.927),'island2':(.255,.522,.376,.604),'island3':(.382,.522,.498,.611)}.items():
+ save(crop(t,box),'terrain/'+name)
+for name,box in {'sword':(.07,.85,.177,.98),'watch':(.213,.85,.31,.975),'crystal':(.65,.85,.74,.975),'portrait':(.043,.023,.078,.08)}.items():
+ save(clean(crop(c,box)),'icons/'+name)
 e=source('effects')
 ys=[0,.104,.193,.272,.354,.425,.487,.578,.677,.75,.821,.904,1]
 for r,name in enumerate(['clock','seal','dash','slash','pulse','enemy','burst','portal','gear','heal','hit','quest']):
