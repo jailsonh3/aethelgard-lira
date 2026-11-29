@@ -10,6 +10,11 @@ var touch_nodes: Array[Node] = []
 var checkpoint := Vector2(100,380)
 var touch_visible := true
 var test_mode := false
+var backdrop: Array[Node2D] = []
+var backdrop_origins: Array[Vector2] = []
+var ambient_time := 0.0
+var menu_focus: Button
+var pause_overlay: Control
 var portal: Sprite2D
 var frames := SpriteFrames.new()
 var playing := false
@@ -61,6 +66,9 @@ func _ready() -> void:
 		menu()
 func reset_scene() -> void:
 	touch_nodes.clear()
+	backdrop.clear()
+	backdrop_origins.clear()
+	pause_overlay=null
 	for n in get_children():
 		remove_child(n)
 		n.queue_free()
@@ -98,13 +106,21 @@ func button(txt: String,pos: Vector2,cb: Callable) -> void:
 	b.position=pos
 	b.size=Vector2(290,39)
 	b.add_theme_font_size_override("font_size",20)
-	b.add_theme_stylebox_override("normal",style_box(6))
-	var hover:=style_box(6)
-	hover.bg_color=Color("654e2b")
-	b.add_theme_stylebox_override("hover",hover)
-	b.add_theme_stylebox_override("focus",hover)
+	var normal:=StyleBoxTexture.new()
+	normal.texture=tex("ui/button_normal")
+	var selected:=StyleBoxTexture.new()
+	selected.texture=tex("ui/button_selected")
+	b.add_theme_stylebox_override("normal",normal)
+	b.add_theme_stylebox_override("hover",selected)
+	b.add_theme_stylebox_override("pressed",selected)
+	b.add_theme_stylebox_override("focus",selected)
+	b.add_theme_color_override("font_color",Color("f3e6c9"))
+	b.add_theme_color_override("font_hover_color",Color("fff1b8"))
 	ui.add_child(b)
 	b.pressed.connect(cb)
+	if txt=="Jogar":
+		menu_focus=b
+		b.grab_focus()
 func background() -> void:
 	var layer:=CanvasLayer.new()
 	layer.layer=-10
@@ -127,44 +143,80 @@ func background() -> void:
 	moon.material=mm
 	layer.add_child(moon)
 	for i in range(6):
-		var s:=art(["terrain/island","terrain/island2","terrain/island3"][i%3],Vector2(85+i*174,170+sin(i*2.0)*88),Vector2(200,115),layer)
-		art("terrain/ruin",s.position-Vector2(0,65),Vector2(90,50),layer).modulate=Color(0.6,0.75,1,0.7)
-		s.modulate=Color(0.63,0.78,1,0.68)
-		var tw:=s.create_tween().set_loops()
-		tw.tween_property(s,"position:y",s.position.y+8,3.0).set_trans(Tween.TRANS_SINE)
-		tw.tween_property(s,"position:y",s.position.y,3.0).set_trans(Tween.TRANS_SINE)
+		var group:=Node2D.new()
+		group.position=Vector2(65+i*183,220+sin(i*2.0)*95)
+		layer.add_child(group)
+		backdrop.append(group)
+		backdrop_origins.append(group.position)
+		var s:=art(["terrain/island","terrain/island2","terrain/island3"][i%3],Vector2.ZERO,Vector2(190,112),group)
+		art("terrain/ruin",Vector2(0,-65),Vector2(90,50),group).modulate=Color(0.54,0.69,0.92,0.66)
+		s.modulate=Color(0.54,0.69,0.92,0.66)
 	var g:=art("terrain/clockface",Vector2(785,100),Vector2(235,235),layer)
-	g.modulate=Color(1,0.88,0.6,0.5)
+	g.modulate=Color(1,0.88,0.6,0.32)
+	for i in range(52):
+		var star:=ColorRect.new()
+		star.position=Vector2(fmod(i*137.73,960),fmod(i*63.23,260))
+		star.size=Vector2(2,2)
+		star.color=Color(0.72,0.88,1,0.22+0.18*sin(i))
+		star.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		layer.add_child(star)
 	g.create_tween().set_loops().tween_property(g,"rotation",TAU,38.0).from(0.0)
 func menu() -> void:
 	playing=false
 	reset_scene()
 	background()
-	label("AETHELGARD",Vector2(44,38),52)
-	label("— Lira —",Vector2(175,104),28)
-	label("As Engrenagens do Tempo se partiram.\nRestaure Aethelgard antes do último segundo.",Vector2(42,152),18)
-	art("terrain/island",Vector2(740,430),Vector2(430,195))
+	art("ui/title",Vector2(218,78),Vector2(355,137),ui)
+	var lore:=label("As Engrenagens do Tempo se partiram.\nLira, a última guardiã, deve restaurar\nAethelgard antes que o último segundo\ndesapareça.",Vector2(45,145),16)
+	lore.size=Vector2(350,80)
+	lore.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	art("terrain/island",Vector2(745,430),Vector2(430,195))
 	art("terrain/arch",Vector2(857,292),Vector2(167,225))
 	art("terrain/banner",Vector2(878,296),Vector2(48,112))
 	var a:=AnimatedSprite2D.new()
 	a.sprite_frames=frames
-	a.position=Vector2(700,300)
-	a.scale=Vector2(1.14,1.14)
+	a.position=Vector2(700,235)
+	a.scale=Vector2(1.22,1.22)
 	a.flip_h=true
 	world.add_child(a)
 	a.play("cast")
 	a.animation_finished.connect(func(): a.play("idle"))
-	button("Jogar",Vector2(100,224),new_game)
-	button("Continuar",Vector2(100,270),resume_game)
-	button("Controles",Vector2(100,316),func(): notice("A/D ou setas • Espaço • J espada • Q tempo • R dash • F pulso • E interagir\nGamepad: A/X/Y/RB/B/LB • Start pausa"))
-	button("Configurações / Tela cheia",Vector2(100,362),func(): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN))
-	button("Créditos",Vector2(100,408),func(): notice("Aethelgard — Lira | Arte fornecida pelo autor"))
-	label("PC • Gamepad • Mobile   |   Godot HTML5",Vector2(250,505),16)
+	button("Jogar",Vector2(72,235),new_game)
+	button("Continuar",Vector2(72,279),resume_game)
+	button("Controles",Vector2(72,323),func(): notice("A/D ou setas • Espaço • J espada • Q tempo • R dash • F pulso • E interagir\nGamepad: A/X/Y/RB/B/LB • Start pausa"))
+	button("Configurações",Vector2(72,367),settings_menu)
+	button("Créditos",Vector2(72,411),func(): notice("Aethelgard — Lira | Arte fornecida pelo autor"))
+	label("PC: A/D  Espaço  J  E     |     Mobile: toque nas ações",Vector2(190,505),15)
 func notice(msg: String) -> void:
-	var d:=AcceptDialog.new()
-	d.dialog_text=msg
-	ui.add_child(d)
-	d.popup_centered()
+	var overlay:=Control.new()
+	overlay.size=Vector2(960,540)
+	ui.add_child(overlay)
+	var dim:=ColorRect.new()
+	dim.size=overlay.size
+	dim.color=Color(0.01,0.03,0.09,0.78)
+	overlay.add_child(dim)
+	var panel:=Panel.new()
+	panel.position=Vector2(180,140)
+	panel.size=Vector2(600,255)
+	panel.add_theme_stylebox_override("panel",style_box(12))
+	overlay.add_child(panel)
+	var l:=Label.new()
+	l.text=msg
+	l.position=Vector2(25,28)
+	l.size=Vector2(550,155)
+	l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size",20)
+	panel.add_child(l)
+	var close:=Button.new()
+	close.text="Voltar"
+	close.position=Vector2(210,195)
+	close.size=Vector2(180,40)
+	close.add_theme_stylebox_override("normal",style_box(6))
+	panel.add_child(close)
+	close.pressed.connect(overlay.queue_free)
+	close.grab_focus()
+func settings_menu() -> void:
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if DisplayServer.window_get_mode()!=DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_WINDOWED)
 func new_game() -> void:
 	stage=0
 	gears=0
@@ -242,6 +294,7 @@ func start_stage() -> void:
 	sprite.sprite_frames=frames
 	sprite.scale=Vector2(0.62,0.62)
 	sprite.position=Vector2(0,-23.7)
+	sprite.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	hero.add_child(sprite)
 	sprite.play("idle")
 	var camera:=Camera2D.new()
@@ -284,13 +337,11 @@ func touch(action: String,title: String,pos: Vector2) -> void:
 	var icons := {"attack":"icons/sword","slow":"icons/watch","pulse":"icons/crystal","interact":"terrain/lever","dash":"effects/dash_03","pause":"terrain/gear"}
 	if icons.has(action):
 		l.hide()
-		var icon:=TextureRect.new()
+		var icon:=Sprite2D.new()
 		icon.texture=tex(icons[action])
-		icon.position=Vector2(12,12)
-		icon.size=Vector2(44,44)
-		icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		icon.position=Vector2(34,34)
+		var factor:=40.0/maxf(icon.texture.get_width(),icon.texture.get_height())
+		icon.scale=Vector2.ONE*factor
 		panel.add_child(icon)
 	b.pressed.connect(func(): panel.modulate=Color(1.5,1.4,0.8))
 	b.released.connect(func(): panel.modulate=Color.WHITE)
@@ -314,6 +365,7 @@ func _physics_process(dt: float) -> void:
 	if not playing: return
 	if Input.is_action_just_pressed("pause"):
 		paused_game=not paused_game
+		_show_pause()
 	if paused_game: return
 	var dir:=Input.get_axis("left","right")
 	if dir!=0: facing=signf(dir)
@@ -382,7 +434,7 @@ func _physics_process(dt: float) -> void:
 		if e.hp>0: defeated=false
 	var ready:=defeated and active.size()==switches.size()
 	portal.modulate=Color.WHITE if ready else Color(0.45,0.5,0.65)
-	hud.text="%s | Engrenagens %d/4\nMecanismos %d/%d - %s"%[names[stage],gears,active.size(),switches.size(),"Portal aberto" if ready else "Ative os relógios e derrote os guardiões"]
+	hud.text="%s  |  %d/4\nRelógios %d/%d • %s"%[names[stage],gears,active.size(),switches.size(),"Portal aberto" if ready else "Derrote os guardiões"]
 	health_bar.value=hp
 	time_bar.value=energy
 	if hp<=0:
@@ -425,19 +477,28 @@ func _build_hud() -> void:
 	hud=label("",Vector2(73,15),16)
 	health_bar=ProgressBar.new()
 	health_bar.position=Vector2(75,63)
+	health_bar.custom_minimum_size=Vector2(175,13)
 	health_bar.size=Vector2(175,13)
 	health_bar.max_value=5
 	health_bar.show_percentage=false
 	var red:=StyleBoxFlat.new()
+	var track:=StyleBoxFlat.new()
+	track.bg_color=Color("142b42")
+	track.set_corner_radius_all(5)
+	health_bar.add_theme_stylebox_override("background",track)
 	red.bg_color=Color("ed6d76")
+	red.set_corner_radius_all(5)
 	health_bar.add_theme_stylebox_override("fill",red)
 	ui.add_child(health_bar)
 	time_bar=ProgressBar.new()
 	time_bar.position=Vector2(75,85)
+	time_bar.custom_minimum_size=Vector2(175,13)
 	time_bar.size=Vector2(175,13)
 	time_bar.show_percentage=false
 	var blue:=StyleBoxFlat.new()
 	blue.bg_color=Color("60d9e8")
+	blue.set_corner_radius_all(5)
+	time_bar.add_theme_stylebox_override("background",track)
 	time_bar.add_theme_stylebox_override("fill",blue)
 	ui.add_child(time_bar)
 	label("Vida",Vector2(260,57),15)
@@ -494,3 +555,35 @@ func _gameplay_test() -> void:
 		return
 	print("GAMEPLAY TEST PASS: spawn, movement, jump, landing, temporal action")
 	get_tree().quit()
+
+func _process(dt: float) -> void:
+	ambient_time+=dt
+	var scroll:=hero.position.x if playing and is_instance_valid(hero) else 0.0
+	for i in range(backdrop.size()):
+		var origin:=backdrop_origins[i]
+		backdrop[i].position=Vector2(fposmod(origin.x-scroll*(0.09+0.025*(i%3))+150,1100)-150,origin.y+sin(ambient_time*0.65+i)*4)
+func _show_pause() -> void:
+	if not paused_game:
+		if is_instance_valid(pause_overlay): pause_overlay.queue_free()
+		return
+	pause_overlay=Control.new()
+	pause_overlay.size=Vector2(960,540)
+	ui.add_child(pause_overlay)
+	var dim:=ColorRect.new()
+	dim.color=Color(0.01,0.03,0.09,0.76)
+	dim.size=pause_overlay.size
+	pause_overlay.add_child(dim)
+	var panel:=Panel.new()
+	panel.position=Vector2(310,150)
+	panel.size=Vector2(340,220)
+	panel.add_theme_stylebox_override("panel",style_box(12))
+	pause_overlay.add_child(panel)
+	for i in range(2):
+		var b:=Button.new()
+		b.text=["Continuar","Menu principal"][i]
+		b.position=Vector2(35,45+i*70)
+		b.size=Vector2(270,48)
+		b.add_theme_stylebox_override("normal",style_box(6))
+		panel.add_child(b)
+		if i==0: b.pressed.connect(func(): paused_game=false; _show_pause())
+		else: b.pressed.connect(menu)
