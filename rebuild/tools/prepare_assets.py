@@ -71,3 +71,35 @@ for r,name in enumerate(['clock','seal','dash','slash','pulse','enemy','burst','
  for col in range(8):
   save(clean(crop(e,(col/8+.004,ys[r]+.004,(col+1)/8-.004,ys[r+1]-.004))),f'effects/{name}_{col:02}')
 print('Generated',len(list((root/'assets').rglob('*.png'))),'PNG assets from supplied artwork')
+
+# Title ornament sampled directly from the author's menu reference (not a full screenshot).
+menu_path=sources/'menu.webp'
+if not menu_path.exists():
+ urllib.request.urlretrieve('https://d2ol7oe51mr4n9.cloudfront.net/user_3MFSKlQbZUjdIlj6Oe9VCG1Di0f/5c114923-dc09-4565-aa35-d90e433e106e.png',menu_path)
+m=crop(Image.open(menu_path).convert('RGBA'),(.041,.009,.391,.252))
+a=np.array(m)
+rgb=a[:,:,:3].astype(float)
+gold=(rgb[:,:,0]>rgb[:,:,2]*1.13)&(rgb[:,:,0]>105)&(rgb[:,:,1]>65)
+cyan=(rgb[:,:,2]>110)&(rgb[:,:,1]>120)&(rgb[:,:,1]>rgb[:,:,0]*1.35)
+a[:,:,3]=np.where(gold|cyan,np.clip((rgb.max(2)-80)*2.3,0,255),0).astype('uint8')
+save(Image.fromarray(a),'ui/title')
+# Draw reusable, original ornamental button borders, keeping text and interaction in Godot.
+from PIL import ImageDraw
+for state in ['normal','selected']:
+ b=Image.new('RGBA',(600,84))
+ d=ImageDraw.Draw(b)
+ selected=state=='selected'
+ poly=[(20,2),(580,2),(598,20),(598,64),(580,82),(20,82),(2,64),(2,20)]
+ d.polygon(poly,fill=(27,38,53,245) if not selected else (75,51,26,245),outline=(210,181,121,255),width=3)
+ d.line([(25,8),(575,8),(590,23),(590,61),(575,76),(25,76),(10,61),(10,23),(25,8)],fill=(119,97,60,255),width=1)
+ for x in [18,582]:
+  d.polygon([(x,34),(x+8,42),(x,50),(x-8,42)],outline=(244,207,129,255),width=2)
+ if selected:
+  d.line([(35,5),(565,5)],fill=(255,231,169,255),width=3)
+  d.line([(35,79),(565,79)],fill=(255,208,106,255),width=3)
+ save(b,'ui/button_'+state)
+# Strip transparent borders from architectural pieces, but preserve animation canvases.
+for p in (root/'assets'/'terrain').glob('*.png'):
+ im=Image.open(p).convert('RGBA')
+ bbox=im.getchannel('A').point(lambda x:255 if x>105 else 0).getbbox()
+ if bbox: im.crop(bbox).save(p)
