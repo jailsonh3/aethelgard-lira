@@ -1,0 +1,69 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/settings_panel.gd" id="1"]
+[ext_resource type="FontFile" path="res://assets/fonts/PressStart2P-Regular.ttf" id="2"]
+
+[node name="SettingsPanel" type="Control"]
+script = ExtResource("1")
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0, 0, 0, 0.7)
+
+[node name="Title" type="Label" parent="."]
+layout_mode = 0
+offset_left = 300.0
+offset_top = 40.0
+offset_right = 660.0
+offset_bottom = 70.0
+text = "Configurações"
+horizontal_alignment = 1
+theme_override_fonts/font = ExtResource("2")
+theme_override_font_sizes/font_size = 16
+
+[node name="MasterSlider" type="HSlider" parent="."]
+layout_mode = 0
+offset_left = 300.0
+offset_top = 100.0
+offset_right = 660.0
+offset_bottom = 120.0
+min_value = 0.0
+max_value = 1.0
+value = 0.8
+
+[node name="MasterLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 300.0
+offset_top = 80.0
+offset_right = 660.0
+offset_bottom = 100.0
+text = "Volume Geral"
+theme_override_fonts/font = ExtResource("2")
+theme_override_font_sizes/font_size = 10
+
+[node name="ApplyButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 300.0
+offset_top = 450.0
+offset_right = 420.0
+offset_bottom = 480.0
+text = "Aplicar"
+theme_override_fonts/font = ExtResource("2")
+theme_override_font_sizes/font_size = 12
+
+[node name="BackButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 540.0
+offset_top = 450.0
+offset_right = 660.0
+offset_bottom = 480.0
+text = "Voltar"
+theme_override_fonts/font = ExtResource("2")
+theme_override_font_sizes/font_size = 12

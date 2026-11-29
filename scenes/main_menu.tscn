@@ -1,0 +1,130 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/main_menu.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/background_floating_ruins_01_sky.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/background_floating_ruins_03_celestial_gears.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/background_floating_ruins_05_middle_ruins.png" id="4"]
+[ext_resource type="SpriteFrames" path="res://assets/sprites/lira/lira.spriteframes.tres" id="5"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/gear_of_time.png" id="6"]
+[ext_resource type="FontFile" path="res://assets/fonts/PressStart2P-Regular.ttf" id="7"]
+[ext_resource type="PackedScene" path="res://scenes/debug_overlay.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://scenes/sprite_viewer.tscn" id="9"]
+[ext_resource type="PackedScene" path="res://scenes/credits.tscn" id="10"]
+
+[node name="MainMenu" type="Control"]
+script = ExtResource("1")
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="ParallaxBackground" type="ParallaxBackground" parent="."]
+
+[node name="FarLayer" type="ParallaxLayer" parent="ParallaxBackground"]
+motion_scale = Vector2(0.2, 0.2)
+motion_mirroring = Vector2(960, 0)
+
+[node name="FarSprite" type="Sprite2D" parent="ParallaxBackground/FarLayer"]
+texture = ExtResource("2")
+centered = false
+
+[node name="MidLayer" type="ParallaxLayer" parent="ParallaxBackground"]
+motion_scale = Vector2(0.5, 0.5)
+motion_mirroring = Vector2(960, 0)
+
+[node name="MidSprite" type="Sprite2D" parent="ParallaxBackground/MidLayer"]
+texture = ExtResource("3")
+centered = false
+
+[node name="NearLayer" type="ParallaxLayer" parent="ParallaxBackground"]
+motion_scale = Vector2(0.8, 0.8)
+motion_mirroring = Vector2(960, 0)
+
+[node name="NearSprite" type="Sprite2D" parent="ParallaxBackground/NearLayer"]
+texture = ExtResource("4")
+centered = false
+
+[node name="Title" type="Label" parent="."]
+layout_mode = 0
+offset_left = 220.0
+offset_top = 60.0
+offset_right = 740.0
+offset_bottom = 100.0
+text = "AETHELGARD"
+horizontal_alignment = 1
+theme_override_fonts/font = ExtResource("7")
+theme_override_font_sizes/font_size = 32
+theme_override_colors/font_color = Color(1, 0.9, 0.5, 1)
+
+[node name="Subtitle" type="Label" parent="."]
+layout_mode = 0
+offset_left = 220.0
+offset_top = 115.0
+offset_right = 740.0
+offset_bottom = 140.0
+text = "Lira, Guardiã do Tempo"
+horizontal_alignment = 1
+theme_override_fonts/font = ExtResource("7")
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.8, 0.9, 1.0, 1)
+
+[node name="Lira" type="AnimatedSprite2D" parent="."]
+position = Vector2(152, 476)
+sprite_frames = ExtResource("5")
+animation = "idle"
+scale = Vector2(2, 2)
+
+[node name="Gear" type="Sprite2D" parent="."]
+position = Vector2(800, 92)
+texture = ExtResource("6")
+scale = Vector2(0.35, 0.35)
+
+[node name="StartButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 370.0
+offset_top = 300.0
+offset_right = 590.0
+offset_bottom = 350.0
+text = "Jogar"
+theme_override_fonts/font = ExtResource("7")
+theme_override_font_sizes/font_size = 14
+
+[node name="SettingsButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 370.0
+offset_top = 360.0
+offset_right = 590.0
+offset_bottom = 400.0
+text = "Configurações"
+theme_override_fonts/font = ExtResource("7")
+theme_override_font_sizes/font_size = 12
+
+[node name="Music" type="AudioStreamPlayer" parent="."]
+
+[node name="SfxHover" type="AudioStreamPlayer" parent="."]
+
+[node name="SfxClick" type="AudioStreamPlayer" parent="."]
+
+[node name="CreditsButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 370.0
+offset_top = 420.0
+offset_right = 590.0
+offset_bottom = 460.0
+text = "Créditos"
+theme_override_fonts/font = ExtResource("7")
+theme_override_font_sizes/font_size = 12
+
+[node name="QuitButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 370.0
+offset_top = 480.0
+offset_right = 590.0
+offset_bottom = 520.0
+text = "Sair"
+theme_override_fonts/font = ExtResource("7")
+theme_override_font_sizes/font_size = 12
+
+[node name="DebugOverlay" parent="." instance=ExtResource("8")]
+
+[node name="SpriteViewer" parent="." instance=ExtResource("9")]

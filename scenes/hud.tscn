@@ -1,0 +1,78 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/hud.gd" id="1"]
+[ext_resource type="FontFile" path="res://assets/fonts/PressStart2P-Regular.ttf" id="2"]
+[ext_resource type="Texture2D" path="res://assets/ui/ui_heart_full.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/ui/ui_gear.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/ui/ui_time_bar_full.png" id="5"]
+
+[node name="HUD" type="CanvasLayer"]
+script = ExtResource("1")
+
+[node name="HeartContainer" type="HBoxContainer" parent="."]
+offset_left = 10.0
+offset_top = 10.0
+separation = 4.0
+
+[node name="Heart1" type="TextureRect" parent="HeartContainer"]
+texture = ExtResource("3")
+expand_mode = 1
+custom_size = Vector2(32, 32)
+
+[node name="Heart2" type="TextureRect" parent="HeartContainer"]
+texture = ExtResource("3")
+expand_mode = 1
+custom_size = Vector2(32, 32)
+
+[node name="Heart3" type="TextureRect" parent="HeartContainer"]
+texture = ExtResource("3")
+expand_mode = 1
+custom_size = Vector2(32, 32)
+
+[node name="Heart4" type="TextureRect" parent="HeartContainer"]
+texture = ExtResource("3")
+expand_mode = 1
+custom_size = Vector2(32, 32)
+
+[node name="Heart5" type="TextureRect" parent="HeartContainer"]
+texture = ExtResource("3")
+expand_mode = 1
+custom_size = Vector2(32, 32)
+
+[node name="TimeBarContainer" type="Control" parent="."]
+offset_left = 10.0
+offset_top = 50.0
+custom_size = Vector2(120, 24)
+
+[node name="TimeBarFrame" type="TextureRect" parent="TimeBarContainer"]
+texture = ExtResource("5")
+expand_mode = 1
+custom_size = Vector2(96, 24)
+
+[node name="TimeBarFill" type="ColorRect" parent="TimeBarContainer"]
+offset_left = 2.0
+offset_top = 2.0
+custom_size = Vector2(92, 20)
+color = Color(0.2, 0.8, 0.7, 1)
+
+[node name="TimeLabel" type="Label" parent="."]
+offset_left = 110.0
+offset_top = 50.0
+text = "100"
+theme_override_fonts/font = ExtResource("2")
+theme_override_font_sizes/font_size = 12
+
+[node name="GearsContainer" type="HBoxContainer" parent="."]
+offset_left = 10.0
+offset_top = 90.0
+separation = 4.0
+
+[node name="GearIcon" type="TextureRect" parent="GearsContainer"]
+texture = ExtResource("4")
+expand_mode = 1
+custom_size = Vector2(32, 32)
+
+[node name="GearsLabel" type="Label" parent="GearsContainer"]
+text = "0"
+theme_override_fonts/font = ExtResource("2")
+theme_override_font_sizes/font_size = 12

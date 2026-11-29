@@ -1,0 +1,49 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/credits.gd" id="1"]
+[ext_resource type="FontFile" path="res://assets/fonts/PressStart2P-Regular.ttf" id="2"]
+
+[node name="Credits" type="Control"]
+script = ExtResource("1")
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.02, 0.04, 0.08, 1)
+
+[node name="Title" type="Label" parent="."]
+layout_mode = 0
+offset_left = 300.0
+offset_top = 40.0
+offset_right = 660.0
+offset_bottom = 70.0
+text = "Créditos"
+horizontal_alignment = 1
+theme_override_fonts/font = ExtResource("2")
+theme_override_font_sizes/font_size = 16
+
+[node name="Text" type="Label" parent="."]
+layout_mode = 0
+offset_left = 50.0
+offset_top = 90.0
+offset_right = 910.0
+offset_bottom = 400.0
+text = "Aethelgard — Lira\n\nProjeto desenvolvido com Godot 4.7.2.\n\nRecursos gráficos:\n- Lira (personagem principal)\n- Fragmentos (inimigos)\n- Engrenagem do Tempo\n- Relógio de bolso\n- Lâmina leve\n- Tileset Ruínas Flutuantes\n- Backgrounds parallax\n- UI (coração, engrenagem, barra de tempo)\n\nFonte: PressStart2P (pixel art)\n\nEngine: Godot Engine 4.7.2\nMCP: Godot MCP Toolkit (NPGameDev)"
+theme_override_fonts/font = ExtResource("2")
+theme_override_font_sizes/font_size = 10
+
+[node name="BackButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 370.0
+offset_top = 460.0
+offset_right = 590.0
+offset_bottom = 500.0
+text = "Voltar"
+theme_override_fonts/font = ExtResource("2")
+theme_override_font_sizes/font_size = 12

@@ -1,0 +1,15 @@
+# Godot
+.godot/
+*.import
+*.translation
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Builds
+export/
+build/
+
+# Logs
+*.log
