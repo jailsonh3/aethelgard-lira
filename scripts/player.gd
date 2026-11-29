@@ -65,10 +65,12 @@ func _physics_process(delta: float) -> void:
 		GameManager.time_energy -= TIME_SLOW_COST * delta
 		time_slow_timer = TIME_SLOW_DURATION
 		_modulate_temporal = true
+		_aplicar_time_slow_inimigos(0.35)
 	else:
 		time_slow_timer -= delta
 		if time_slow_timer <= 0:
 			_modulate_temporal = false
+			_aplicar_time_slow_inimigos(1.0)
 
 	if time_slow_cooldown_timer > 0:
 		time_slow_cooldown_timer -= delta
@@ -90,17 +92,26 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_update_anim(dir)
 
+func _aplicar_time_slow_inimigos(fator: float) -> void:
+	var inimigos := get_tree().get_nodes_in_group("enemies")
+	for inimigo in inimigos:
+		if inimigo.has_method("set_time_slow_factor"):
+			inimigo.set_time_slow_factor(fator)
+
 func _attack() -> void:
 	is_attacking = true
 	attack_cooldown = ATTACK_COOLDOWN
 	anim.play("attack")
 	attack_hitbox.monitoring = true
 	attack_hitbox.monitorable = true
+	# Efeito visual de ataque (flash rápido)
+	modulate = Color(1, 1, 0.8, 1)
 	# Desativar hitbox após 0.2s
 	await get_tree().create_timer(0.2).timeout
 	attack_hitbox.monitoring = false
 	attack_hitbox.monitorable = false
 	await get_tree().create_timer(0.1).timeout
+	modulate = Color(1, 1, 1, 1)
 	is_attacking = false
 
 func take_damage(amount: int, knockback: Vector2) -> void:
@@ -145,10 +156,7 @@ func _update_anim(dir: float) -> void:
 		return
 
 	if not is_on_floor():
-		if velocity.y < 0:
-			anim.play("jump")
-		else:
-			anim.play("jump")
+		anim.play("jump")
 	elif dir != 0:
 		var run_anim := "run" if Input.is_action_pressed("run") else "walk"
 		if anim.animation != run_anim:

@@ -37,6 +37,13 @@ func _update_time() -> void:
 	var ratio: float = energy / max_energy if max_energy > 0 else 0.0
 	time_bar_fill.size = Vector2(int(92 * ratio), 20)
 	time_label.text = "%d" % int(energy)
+	# Cor da barra: teal normal, vermelho quando baixa
+	if ratio < 0.3:
+		time_bar_fill.modulate = Color(1, 0.3, 0.3, 1)
+	elif ratio < 0.6:
+		time_bar_fill.modulate = Color(1, 0.8, 0.2, 1)
+	else:
+		time_bar_fill.modulate = Color(0.2, 0.8, 0.7, 1)
 
 func _update_gears() -> void:
 	gears_label.text = "%d" % GameManager.gears_collected
