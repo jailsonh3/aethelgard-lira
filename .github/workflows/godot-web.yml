@@ -23,15 +23,23 @@ jobs:
           unzip -q /tmp/templates.zip -d /tmp/godot-templates
           mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
           cp -a /tmp/godot-templates/templates/. "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+      - name: Prepare original artwork
+        run: |
+          python -m pip install pillow numpy
+          python rebuild/tools/prepare_assets.py
       - name: Import project
-        run: godot --headless --editor --path . --import
+        run: godot --headless --editor --path rebuild --import
       - name: Export Web
         run: |
           mkdir -p build/web
-          godot --headless --path . --export-release Web build/web/index.html
+          godot --headless --path rebuild --export-release Web ../build/web/index.html
           test -s build/web/index.html
           test -s build/web/index.wasm
           test -s build/web/index.pck
+      - name: Smoke test native project
+        run: |
+          godot --headless --path rebuild --quit-after 60 2>&1 | tee /tmp/godot-smoke.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-smoke.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: aethelgard-godot-web
