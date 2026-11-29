@@ -48,6 +48,7 @@ jobs:
             exit 0
           fi
           mkdir -p .vercel/output/static
+          printf '{"orgId":"%s","projectId":"%s"}' "$VERCEL_ORG_ID" "$VERCEL_PROJECT_ID" > .vercel/project.json
           cp -a build/web/. .vercel/output/static/
           printf '{"version":3}' > .vercel/output/config.json
           npx --yes vercel@48 deploy --prebuilt --token "$VERCEL_TOKEN" --yes
