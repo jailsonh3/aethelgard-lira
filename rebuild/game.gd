@@ -24,6 +24,17 @@ var stage_gears := 0
 var needed_gears := 1
 var status_line: Label
 var actor_textures: Dictionary = {}
+var has_sword := false
+var has_watch := false
+var inventory_line: Label
+var energy_line: Label
+var status_timer := 0.0
+var action_buttons: Dictionary = {}
+var enemy_bars: Array[ProgressBar] = []
+var pulses: Array[Dictionary] = []
+var attack_hit_pending := false
+var attack_facing := 1.0
+var fx_cache: Dictionary = {}
 var intro_seen := false
 var backdrop: Array[Node2D] = []
 var backdrop_origins: Array[Vector2] = []
@@ -86,6 +97,9 @@ func _ready() -> void:
 		menu()
 func reset_scene() -> void:
 	touch_nodes.clear()
+	action_buttons.clear()
+	enemy_bars.clear()
+	pulses.clear()
 	hearts.clear()
 	pickups.clear()
 	dialogue_open=false
@@ -221,22 +235,35 @@ func notice(msg: String, after: Callable=Callable()) -> void:
 	dim.color=Color(0.01,0.03,0.09,0.78)
 	overlay.add_child(dim)
 	var panel:=Panel.new()
-	panel.position=Vector2(180,140)
-	panel.size=Vector2(600,255)
+	panel.position=Vector2(135,105)
+	panel.size=Vector2(690,330)
+	panel.clip_contents=true
 	panel.add_theme_stylebox_override("panel",style_box(12))
 	overlay.add_child(panel)
-	var l:=Label.new()
-	l.text=msg
-	l.position=Vector2(25,28)
-	l.size=Vector2(550,155)
-	l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size",20)
-	panel.add_child(l)
+	var parts:=msg.split("\n\n",true,1)
+	var heading:=Label.new()
+	heading.add_theme_font_size_override("font_size",24)
+	heading.add_theme_color_override("font_color",Color("f1cf8c"))
+	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	panel.add_child(heading)
+	heading.position=Vector2(24,16)
+	heading.size=Vector2(642,52)
+	heading.text=parts[0] if parts.size()>1 else "Aethelgard — Lira"
+	var body:=RichTextLabel.new()
+	body.fit_content=false
+	body.scroll_active=true
+	body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	body.add_theme_font_size_override("normal_font_size",20)
+	body.add_theme_color_override("default_color",Color("f4e9d5"))
+	panel.add_child(body)
+	body.position=Vector2(34,82)
+	body.size=Vector2(622,177)
+	body.text=parts[1] if parts.size()>1 else msg
 	var close:=Button.new()
-	close.text="Voltar"
-	close.position=Vector2(210,195)
-	close.size=Vector2(180,40)
+	close.text="Começar jornada" if after.is_valid() else "Continuar"
+	close.position=Vector2(225,273)
+	close.size=Vector2(240,43)
 	close.add_theme_stylebox_override("normal",style_box(6))
 	panel.add_child(close)
 	close.pressed.connect(func():
@@ -250,6 +277,8 @@ func settings_menu() -> void:
 func new_game() -> void:
 	stage=0
 	gears=0
+	has_sword=false
+	has_watch=false
 	hp=5
 	if test_mode:
 		start_stage()
@@ -260,9 +289,13 @@ func resume_game() -> void:
 	if c.load("user://progress.cfg")==OK:
 		stage=clampi(int(c.get_value("game","stage",0)),0,2)
 		gears=int(c.get_value("game","gears",0))
+		has_sword=bool(c.get_value("game","sword",stage>0))
+		has_watch=bool(c.get_value("game","watch",stage>0))
 	else:
 		stage=0
 		gears=0
+		has_sword=false
+		has_watch=false
 	hp=5
 	start_stage()
 func platform(x: float,y: float,w: float, elevated: bool=false) -> void:
@@ -282,8 +315,15 @@ func platform(x: float,y: float,w: float, elevated: bool=false) -> void:
 			art("terrain/vine",Vector2(x+i*64+25,y+46),Vector2(55,65)).z_index=-1
 		if i%4==1:
 			art("terrain/flowers",Vector2(x+i*64+28,y-7),Vector2(45,18))
-	for j in range(floori(w/112.0)):
-		art("terrain/bridge",Vector2(x+j*112+56,y+60),Vector2(112,100)).z_index=-2
+	if not elevated:
+		var chunks:=ceili(w/320.0)
+		for j in range(chunks):
+			var span:=w/chunks
+			var island:=art(["terrain/island","terrain/island2","terrain/island3"][j%3],Vector2(x+span*(j+0.5),y+span*0.25),Vector2(span,span*0.56))
+			island.z_index=-3
+			island.modulate=Color(0.8,0.87,1.0)
+	else:
+		art("terrain/island2",Vector2(x+w/2,y+42),Vector2(w,88)).z_index=-3
 func start_stage() -> void:
 	reset_scene()
 	background()
@@ -299,18 +339,19 @@ func start_stage() -> void:
 	slow=0
 	dash=0
 	attack=0
+	attack_hit_pending=false
 	cast=0
 	cooldown=0
 	invul=0
 	playing=true
 	paused_game=false
-	var layouts := [[[0,430,640],[700,430,550],[1310,430,650],[280,310,190],[820,300,220],[1430,305,190]],[[0,430,520],[580,430,620],[1260,430,700],[220,305,185],[690,295,220],[1370,300,220]],[[0,430,1960],[320,310,180],[980,300,220],[1500,310,180]]]
+	var layouts := [[[0,430,640],[700,430,550],[1310,430,650],[280,300,190],[820,295,220],[1430,300,190]],[[0,430,520],[580,430,620],[1260,430,700],[220,300,185],[690,290,220],[1370,300,220]],[[0,430,1960],[320,300,180],[980,290,220],[1500,300,180]]]
 	for p in layouts[stage]:
 		platform(p[0],p[1],p[2],p[1]<430)
 	for x in [200,950,1650]:
 		art("terrain/arch",Vector2(x,350),Vector2(120,160))
 		art("terrain/banner",Vector2(x+65,350),Vector2(40,85))
-	npc=art("actors/smith" if stage==1 else "actors/sage",Vector2(350,360),Vector2(76,140) if stage==1 else Vector2(75,120))
+	npc=art("actors/smith" if stage==1 else "actors/sage",Vector2(350,378),Vector2(104,104) if stage==1 else Vector2(85,104))
 	art("icons/interact",npc.position-Vector2(0,83),Vector2(28,28))
 	if stage==1:
 		art("terrain/clockface",Vector2(1020,195),Vector2(150,150)).modulate=Color(0.7,0.9,1,0.7)
@@ -318,7 +359,10 @@ func start_stage() -> void:
 	elif stage==2:
 		art("terrain/clockface",Vector2(1480,385),Vector2(300,90)).modulate=Color(1,0.8,0.45,0.8)
 		for x in [1120,1750]: art("terrain/hourglass",Vector2(x,335),Vector2(65,180))
-	spawn_pickup("crystal",Vector2(420,275))
+	if stage==0:
+		if not has_sword: spawn_pickup("sword",Vector2(165,393))
+		if not has_watch: spawn_pickup("watch",Vector2(245,393))
+	spawn_pickup("crystal",Vector2(420,265))
 	spawn_pickup("heal",Vector2(1080,395))
 	spawn_pickup("crystal",Vector2(1590,275))
 	for x in ([490,1150] if stage==2 else [490]):
@@ -328,29 +372,45 @@ func start_stage() -> void:
 	portal.modulate=Color(0.45,0.5,0.65)
 	for x in [820,1480]:
 		var actor: String="syn" if stage==2 and x==1480 else ("sentinel" if x==1480 else "fragment")
-		var e:=art("actors/"+actor,Vector2(x,385),Vector2(110,105) if actor=="syn" else Vector2(74,80))
-		enemies.append({"node":e,"hp":8 if actor=="syn" else 3,"max_hp":8 if actor=="syn" else 3,"origin":float(x),"actor":actor,"anim":0.0,"strike":1.5,"windup":0.0})
+		var e:=art("actors/%s_00"%actor,Vector2(x,360 if actor=="syn" else 368),Vector2(216,156) if actor=="syn" else (Vector2(175,125) if actor=="sentinel" else Vector2(142,102)))
+		var bar:=ProgressBar.new()
+		bar.position=Vector2(-35,-55)
+		bar.size=Vector2(70,8)
+		bar.max_value=8 if actor=="syn" else 3
+		bar.value=bar.max_value
+		bar.show_percentage=false
+		bar.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		var fill:=StyleBoxFlat.new()
+		fill.bg_color=Color("ed6875")
+		bar.add_theme_stylebox_override("fill",fill)
+		world.add_child(bar)
+		enemy_bars.append(bar)
+		enemies.append({"node":e,"hp":8 if actor=="syn" else 3,"max_hp":8 if actor=="syn" else 3,"origin":float(x),"actor":actor,"anim":0.0,"strike":1.5,"windup":0.0,"bar":bar})
 	hero=CharacterBody2D.new()
 	hero.position=Vector2(100,380)
 	world.add_child(hero)
 	var c:=CollisionShape2D.new()
 	var shape:=RectangleShape2D.new()
-	shape.size=Vector2(26,58)
+	shape.size=Vector2(30,70)
 	c.shape=shape
 	hero.add_child(c)
 	sprite=AnimatedSprite2D.new()
 	sprite.sprite_frames=frames
-	sprite.scale=Vector2(0.62,0.62)
-	sprite.position=Vector2(0,-23.7)
+	sprite.scale=Vector2(0.74,0.74)
+	sprite.position=Vector2(0,-27.9)
+	sprite.z_index=2
 	sprite.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	hero.add_child(sprite)
 	sprite.play("idle")
-	freeze_ring=art("effects/clock_04",Vector2.ZERO,Vector2(170,170),hero)
+	freeze_ring=art("effects/clock_04",Vector2.ZERO,Vector2(120,120),hero)
+	freeze_ring.z_index=0
+	freeze_ring.modulate.a=0.32
 	freeze_ring.hide()
 	defense_ring=art("icons/shield",Vector2(22,0),Vector2(45,60),hero)
 	defense_ring.hide()
 	var camera:=Camera2D.new()
 	camera.position_smoothing_enabled=true
+	camera.position_smoothing_speed=7.0
 	camera.limit_left=0
 	camera.limit_right=1960
 	camera.limit_top=0
@@ -372,11 +432,14 @@ func touch(action: String,title: String,pos: Vector2) -> void:
 	ui.add_child(b)
 	touch_nodes.append(b)
 	b.visible=touch_visible
+	action_buttons[action]=b
 	var panel:=Panel.new()
 	panel.position=Vector2(-34,-34)
 	panel.size=Vector2(68,68)
 	panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	panel.add_theme_stylebox_override("panel",style_box(34))
+	var touch_style:=style_box(34)
+	touch_style.bg_color=Color(0.03,0.10,0.20,0.53)
+	panel.add_theme_stylebox_override("panel",touch_style)
 	b.add_child(panel)
 	var l:=Label.new()
 	l.text=title
@@ -397,19 +460,33 @@ func touch(action: String,title: String,pos: Vector2) -> void:
 		panel.add_child(icon)
 	b.pressed.connect(func(): panel.modulate=Color(1.5,1.4,0.8))
 	b.released.connect(func(): panel.modulate=Color.WHITE)
+	var caption:=Label.new()
+	caption.text={"left":"Esq.","right":"Dir.","jump":"Pulo","attack":"Espada","slow":"Tempo","dash":"Dash","interact":"Interagir","pulse":"Pulso","defend":"Defesa","pause":"Pausa"}.get(action,title)
+	caption.position=Vector2(-38,35)
+	caption.size=Vector2(76,17)
+	caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	caption.add_theme_font_size_override("font_size",12)
+	caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	b.add_child(caption)
 func effect(name: String,pos: Vector2,sz: Vector2,flip: bool=false) -> void:
 	var a:=AnimatedSprite2D.new()
-	var f:=SpriteFrames.new()
-	f.add_animation("fx")
-	f.set_animation_loop("fx",false)
-	f.set_animation_speed("fx",22)
-	for i in range(8):
-		f.add_frame("fx",tex("effects/%s_%02d"%[name,i]))
+	var f: SpriteFrames
+	if fx_cache.has(name):
+		f=fx_cache[name]
+	else:
+		f=SpriteFrames.new()
+		f.add_animation("fx")
+		f.set_animation_loop("fx",false)
+		f.set_animation_speed("fx",24)
+		for i in range(8):
+			f.add_frame("fx",tex("effects/%s_%02d"%[name,i]))
+		fx_cache[name]=f
 	a.sprite_frames=f
 	a.position=pos
 	a.scale=sz/f.get_frame_texture("fx",0).get_size()
 	a.flip_h=flip
-	a.z_index=5
+	a.z_index=1 if name in ["clock","dash","seal","gear","heal"] else 3
+	a.modulate.a=0.72
 	world.add_child(a)
 	a.animation_finished.connect(a.queue_free)
 	a.play("fx")
@@ -421,7 +498,7 @@ func _physics_process(dt: float) -> void:
 	if paused_game: return
 	var dir:=Input.get_axis("left","right")
 	shield_cooldown=maxf(0,shield_cooldown-dt)
-	shield_active=Input.is_action_pressed("defend") and energy>0 and shield_cooldown<=0
+	shield_active=has_watch and Input.is_action_pressed("defend") and energy>0 and shield_cooldown<=0
 	defense_ring.visible=shield_active
 	defense_ring.position.x=22*facing
 	if shield_active: energy=maxf(0,energy-dt*8)
@@ -436,13 +513,14 @@ func _physics_process(dt: float) -> void:
 	dash=maxf(0,dash-dt)
 	coyote=0.12 if hero.is_on_floor() else maxf(0,coyote-dt)
 	buffer=0.12 if Input.is_action_just_pressed("jump") else maxf(0,buffer-dt)
-	if slow<=0 and not shield_active: energy=minf(100,energy+dt*4)
-	if Input.is_action_just_pressed("slow") and energy>=30 and slow<=0:
+	if has_watch and slow<=0 and not shield_active: energy=minf(100,energy+dt*4)
+	if not has_watch: energy=0
+	if has_watch and Input.is_action_just_pressed("slow") and energy>=30 and slow<=0:
 		energy-=30
 		slow=4
 		cast=0.42
 		effect("clock",hero.position,Vector2(120,120))
-	if Input.is_action_just_pressed("dash") and cooldown<=0:
+	if has_watch and Input.is_action_just_pressed("dash") and cooldown<=0:
 		dash=0.18
 		cooldown=0.7
 		effect("dash",hero.position,Vector2(130,78),facing<0)
@@ -459,29 +537,37 @@ func _physics_process(dt: float) -> void:
 		hero.position=checkpoint
 		hero.velocity=Vector2.ZERO
 		hp-=1
-	if Input.is_action_just_pressed("attack") and attack<=0:
+	if has_sword and Input.is_action_just_pressed("attack") and attack<=0:
 		attack=0.32
-		effect("slash",hero.position+Vector2(facing*45,0),Vector2(120,85),facing<0)
-		strike(100,1)
-	if Input.is_action_just_pressed("pulse") and energy>=15:
+		attack_hit_pending=true
+		attack_facing=facing
+	if attack_hit_pending and attack<=0.20:
+		attack_hit_pending=false
+		effect("slash",hero.position+Vector2(attack_facing*52,0),Vector2(108,72),attack_facing<0)
+		strike(112,1)
+	if has_watch and Input.is_action_just_pressed("pulse") and energy>=15 and cast<=0:
 		energy-=15
 		cast=0.42
-		effect("pulse",hero.position+Vector2(facing*105,0),Vector2(180,80),facing<0)
-		strike(260,1)
+		_launch_pulse()
+	_update_pulses(dt)
 	_update_pickups(dt)
 	interaction_hint.text=""
-	if hero.position.distance_to(npc.position)<105:
+	if _near_pickup():
+		interaction_hint.text="E / Interagir — recolher item"
+	elif hero.position.distance_to(npc.position)<105:
 		interaction_hint.text="E / Interagir — conversar"
 	elif _near_switch():
 		interaction_hint.text="E / Interagir — ativar relógio"
-	elif _near_pickup():
-		interaction_hint.text="E / Interagir — recolher item"
 	if Input.is_action_just_pressed("interact"):
-		if hero.position.distance_to(npc.position)<105:
+		if _near_pickup():
+			_collect_nearby()
+		elif hero.position.distance_to(npc.position)<105:
 			_npc_dialogue()
-		_collect_nearby()
 		for i in range(switches.size()):
 			if hero.position.distance_to(switches[i])<100 and not i in active:
+				if not has_watch:
+					status_line.text="Recolha o Relógio de Bolso primeiro."
+					continue
 				if stage==2 and slow<=0:
 					status_line.text="Ative o poder temporal para alinhar este pilar."
 					continue
@@ -491,7 +577,9 @@ func _physics_process(dt: float) -> void:
 	_update_enemies(dt)
 	var state: String="attack" if attack>0 else ("cast" if cast>0 else ("jump" if not hero.is_on_floor() else ("walk" if absf(hero.velocity.x)>20 else "idle")))
 	if sprite.animation!=state: sprite.play(state)
-	sprite.flip_h=facing<0
+	sprite.flip_h=(attack_facing if attack>0 else facing)<0
+	if state=="walk": sprite.speed_scale=clampf(absf(hero.velocity.x)/220.0,0.65,1.2)
+	else: sprite.speed_scale=1.0
 	sprite.modulate=Color(0.55,0.95,1) if slow>0 else Color.WHITE
 	if invul>0 and int(invul*12)%2==0: sprite.modulate.a=0.5
 	var defeated:=true
@@ -506,7 +594,12 @@ func _physics_process(dt: float) -> void:
 	health_bar.value=hp
 	for i in range(hearts.size()): hearts[i].texture=tex("icons/heart" if i<hp else "icons/heart_empty")
 	time_bar.value=energy
+	energy_line.text="%d%%"%int(energy) if has_watch else "Sem relógio"
+	inventory_line.text=("Espada equipada" if has_sword else "Busque a espada")+"  |  "+("Relógio equipado" if has_watch else "Busque o relógio")
+	for key in ["attack","slow","dash","pulse","defend"]:
+		if action_buttons.has(key): action_buttons[key].modulate.a=1.0 if (has_sword if key=="attack" else has_watch) else 0.35
 	if hp<=0:
+		gears-=stage_gears
 		hp=5
 		start_stage.call_deferred()
 		playing=false
@@ -519,6 +612,8 @@ func _physics_process(dt: float) -> void:
 			var c:=ConfigFile.new()
 			c.set_value("game","stage",stage)
 			c.set_value("game","gears",gears)
+			c.set_value("game","sword",has_sword)
+			c.set_value("game","watch",has_watch)
 			c.save("user://progress.cfg")
 			start_stage.call_deferred()
 func finish_game() -> void:
@@ -528,18 +623,20 @@ func strike(distance: float,damage: int) -> void:
 	for e in enemies:
 		if e.hp<=0: continue
 		var n: Sprite2D=e.node
-		if hero.position.distance_to(n.position)<distance and (n.position.x-hero.position.x)*facing>=-15:
+		if hero.position.distance_to(n.position)<distance and (n.position.x-hero.position.x)*attack_facing>=-15:
 			e.hp-=damage
 			effect("hit",n.position,Vector2(80,80))
+			e.bar.value=e.hp
 			if e.hp<=0:
 				n.hide()
+				e.bar.hide()
 				spawn_pickup("crystal",n.position)
-			else: n.position.x+=facing*35
+			else: n.position.x+=attack_facing*25
 
 func _build_hud() -> void:
 	var panel:=Panel.new()
 	panel.position=Vector2(12,10)
-	panel.size=Vector2(440,108)
+	panel.size=Vector2(420,118)
 	panel.add_theme_stylebox_override("panel",style_box(8))
 	panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	ui.add_child(panel)
@@ -576,12 +673,13 @@ func _build_hud() -> void:
 	ui.add_child(time_bar)
 	label("Vida",Vector2(260,57),15)
 	art("icons/watch",Vector2(54,92),Vector2(25,25),ui)
-	interaction_hint=label("",Vector2(290,360),18)
-	status_line=label("",Vector2(20,125),15)
-	label("PC: A/D • Espaço • J • Q • R • F • E • C",Vector2(18,515),13)
-	label("Tempo",Vector2(260,79),15)
+	interaction_hint=label("",Vector2(265,450),16)
+	status_line=label("",Vector2(20,151),15)
+	label("PC: A/D mover · Espaço pular · J atacar · E interagir",Vector2(18,12+117),12)
+	energy_line=label("",Vector2(258,83),14)
+	inventory_line=label("",Vector2(75,104),12)
 	var toggle:=Button.new()
-	toggle.text="Touch"
+	toggle.text="Toque"
 	toggle.position=Vector2(810,14)
 	toggle.size=Vector2(72,36)
 	ui.add_child(toggle)
@@ -621,6 +719,14 @@ func _gameplay_test() -> void:
 		push_error("TEST FAIL: landing")
 		get_tree().quit(1)
 		return
+	hero.position=Vector2(165,395)
+	_collect_nearby()
+	hero.position=Vector2(245,395)
+	_collect_nearby()
+	if not has_sword or not has_watch:
+		push_error("TEST FAIL: equipment collection")
+		get_tree().quit(1)
+		return
 	var old_energy:=energy
 	Input.action_press("slow")
 	await get_tree().physics_frame
@@ -630,7 +736,14 @@ func _gameplay_test() -> void:
 		push_error("TEST FAIL: temporal action")
 		get_tree().quit(1)
 		return
-	print("GAMEPLAY TEST PASS: spawn, movement, jump, landing, temporal action")
+	var target: Sprite2D=enemies[0].node
+	var frozen_position:=target.position
+	for i in range(10): await get_tree().physics_frame
+	if target.position!=frozen_position:
+		push_error("TEST FAIL: frozen enemy moved")
+		get_tree().quit(1)
+		return
+	print("GAMEPLAY TEST PASS: spawn, movement, jump, landing, equipment collection, temporal action and frozen enemy")
 	get_tree().quit()
 
 func _process(dt: float) -> void:
@@ -666,7 +779,7 @@ func _show_pause() -> void:
 		else: b.pressed.connect(menu)
 
 func spawn_pickup(kind: String,pos: Vector2) -> void:
-	var path: String={"crystal":"icons/crystal","gear":"terrain/gear","heal":"icons/heart"}[kind]
+	var path: String={"crystal":"icons/crystal","gear":"terrain/gear","heal":"icons/heart","sword":"icons/sword","watch":"icons/watch"}[kind]
 	var n:=art(path,pos,Vector2(38,38))
 	n.z_index=4
 	pickups.append({"kind":kind,"node":n,"base":pos,"collected":false})
@@ -690,6 +803,13 @@ func _collect_nearby() -> void:
 		p.collected=true
 		p.node.hide()
 		match p.kind:
+			"sword":
+				has_sword=true
+				status_line.text="Espada da Luz equipada. Use J ou o ícone de espada."
+			"watch":
+				has_watch=true
+				energy=100
+				status_line.text="Relógio de Bolso equipado. Use Q para congelar o tempo."
 			"crystal":
 				energy=minf(100,energy+35)
 				status_line.text="Cristal temporal: +35 energia"
@@ -703,12 +823,14 @@ func _collect_nearby() -> void:
 				status_line.text="Engrenagem do Tempo recuperada!"
 		effect("heal" if p.kind=="heal" else "gear",hero.position,Vector2(100,90))
 func _npc_dialogue() -> void:
-	var texts:=["AUREL — Guardião das Ruínas\n\nA engrenagem que protegia estas ilhas foi roubada pela Sentinela. Ative o relógio, vença os guardiões e recolha a engrenagem. Use o poder temporal para imobilizar seus inimigos.","BORIN — Ferreiro dos Ecos\n\nOs ecos do tempo aprisionaram meu santuário. Recolha cristais para abastecer o relógio, use a defesa contra golpes e restaure o mecanismo antes de seguir.","AUREL — Templo do Último Segundo\n\nSyn controla as duas últimas engrenagens. Congele o tempo junto de cada pilar para ativá-lo. Derrote Syn e recupere as engrenagens para restaurar Aethelgard."]
+	var texts:=["AUREL — Guardião das Ruínas\n\nEncontre a Espada da Luz e o Relógio de Bolso. A engrenagem que protegia estas ilhas foi roubada pela Sentinela. Ative o relógio, vença os guardiões e recolha a engrenagem. Use o poder temporal para imobilizar seus inimigos.","BORIN — Ferreiro dos Ecos\n\nOs ecos do tempo aprisionaram meu santuário. Recolha cristais para abastecer o relógio, use a defesa contra golpes e restaure o mecanismo antes de seguir.","AUREL — Templo do Último Segundo\n\nSyn controla as duas últimas engrenagens. Congele o tempo junto de cada pilar para ativá-lo. Derrote Syn e recupere as engrenagens para restaurar Aethelgard."]
 	notice(texts[stage])
 func _update_enemies(dt: float) -> void:
 	for e in enemies:
 		if e.hp<=0: continue
 		var n: Sprite2D=e.node
+		e.bar.position=n.position+Vector2(-35,-65 if e.actor!="syn" else -82)
+		e.bar.value=e.hp
 		if slow>0:
 			n.modulate=Color(0.42,0.85,1)
 			continue
@@ -740,3 +862,29 @@ func _update_enemies(dt: float) -> void:
 			if absf(delta)>62: n.position.x=clampf(n.position.x+signf(delta)*dt*85,e.origin-100,e.origin+100)
 			if absf(delta)<(150 if e.actor=="syn" else 85) and e.strike<=0:
 				e.windup=0.45
+
+func _launch_pulse() -> void:
+	var n:=art("effects/pulse_04",hero.position+Vector2(facing*35,0),Vector2(88,40))
+	n.flip_h=facing<0
+	n.z_index=3
+	pulses.append({"node":n,"direction":facing,"life":0.64})
+func _update_pulses(dt: float) -> void:
+	for p in pulses:
+		if p.life<=0: continue
+		var n: Sprite2D=p.node
+		p.life-=dt
+		n.position.x+=p.direction*510*dt
+		for e in enemies:
+			if e.hp<=0: continue
+			var target: Sprite2D=e.node
+			if n.position.distance_to(target.position)<56:
+				e.hp-=1
+				effect("hit",target.position,Vector2(80,70))
+				if e.hp<=0:
+					target.hide()
+					e.bar.hide()
+					spawn_pickup("crystal",target.position)
+				p.life=0
+				break
+		if p.life<=0: n.queue_free()
+	pulses=pulses.filter(func(p): return p.life>0)
