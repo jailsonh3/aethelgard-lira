@@ -38,6 +38,7 @@ func _ready() -> void:
 	add_to_group("player")
 	spawn_position = global_position
 	_configure_inputs()
+	_create_touch_controls()
 	attack_hitbox.monitoring = false
 	attack_hitbox.monitorable = false
 
@@ -221,3 +222,45 @@ func _configure_inputs() -> void:
 	mouse.button_index = MOUSE_BUTTON_LEFT
 	if not InputMap.action_has_event("attack", mouse):
 		InputMap.action_add_event("attack", mouse)
+
+func _create_touch_controls() -> void:
+	if not OS.has_feature("web") and not DisplayServer.is_touchscreen_available():
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	add_child(layer)
+	var root := Control.new()
+	layer.add_child(root)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var specs := [["move_left", "◀", Vector2(0.08, 0.83)], ["move_right", "▶", Vector2(0.20, 0.83)], ["jump", "↑", Vector2(0.91, 0.83)], ["attack", "J", Vector2(0.78, 0.83)], ["time_slow", "Q", Vector2(0.91, 0.62)], ["dash", "»", Vector2(0.78, 0.62)]]
+	for spec in specs:
+		var touch := TouchScreenButton.new()
+		touch.action = spec[0]
+		touch.visibility_mode = TouchScreenButton.VISIBILITY_TOUCHSCREEN_ONLY
+		var shape := CircleShape2D.new()
+		shape.radius = 32
+		touch.shape = shape
+		touch.shape_centered = false
+		root.add_child(touch)
+		var panel := Panel.new()
+		panel.position = Vector2(-32, -32)
+		panel.size = Vector2(64, 64)
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.04, 0.12, 0.23, 0.78)
+		style.border_color = Color(0.93, 0.77, 0.43)
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(32)
+		panel.add_theme_stylebox_override("panel", style)
+		touch.add_child(panel)
+		var label := Label.new()
+		label.text = spec[1]
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.size = Vector2(64, 64)
+		label.add_theme_font_size_override("font_size", 28)
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(label)
+		touch.position = get_viewport_rect().size * spec[2]
+		get_viewport().size_changed.connect(func(): touch.position = get_viewport_rect().size * spec[2])
