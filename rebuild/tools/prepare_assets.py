@@ -103,3 +103,29 @@ for p in (root/'assets'/'terrain').glob('*.png'):
  im=Image.open(p).convert('RGBA')
  bbox=im.getchannel('A').point(lambda x:255 if x>105 else 0).getbbox()
  if bbox: im.crop(bbox).save(p)
+
+# Transparent HUD / action glyphs: vector-like raster art at 2x resolution.
+from PIL import ImageDraw
+def glyph(name,draw_fn):
+ im=Image.new('RGBA',(96,96)); d=ImageDraw.Draw(im)
+ draw_fn(d)
+ save(im,'icons/'+name)
+gold=(246,213,143,255); blue=(105,221,242,255)
+def arrow(d):
+ d.line([(48,76),(48,20)],fill=gold,width=10)
+ d.line([(24,44),(48,20),(72,44)],fill=gold,width=10,joint='curve')
+glyph('jump',arrow)
+def shield(d):
+ d.polygon([(48,12),(77,24),(73,57),(61,73),(48,84),(35,73),(23,57),(19,24)],fill=(25,67,102,255),outline=gold,width=5)
+ d.line([(48,23),(48,70)],fill=blue,width=5)
+glyph('shield',shield)
+def heart(d,filled=True):
+ d.polygon([(12,39),(12,28),(20,18),(34,15),(48,28),(62,15),(76,18),(84,28),(84,39),(48,79)],fill=(216,67,91,255) if filled else (16,37,60,255),outline=gold,width=4)
+ if filled: d.line([(23,30),(30,24),(36,25)],fill=(255,184,177,255),width=5)
+glyph('heart',lambda d:heart(d,True))
+glyph('heart_empty',lambda d:heart(d,False))
+glyph('interact',lambda d:(d.polygon([(48,10),(86,48),(48,86),(10,48)],outline=gold,width=5),d.line([(48,29),(48,51)],fill=gold,width=7),d.ellipse((44,61,52,69),fill=gold)))
+glyph('dash',lambda d:(d.line([(15,22),(42,48),(15,74)],fill=blue,width=8),d.line([(46,22),(73,48),(46,74)],fill=gold,width=8)))
+# Additional enemy animation poses from the supplied character sheet.
+for name,boxes in {'fragment':[(.302,.506,.372,.625),(.38,.506,.453,.625),(.464,.506,.566,.625)],'sentinel':[(.58,.478,.70,.64),(.71,.478,.835,.64),(.84,.478,.99,.64)],'syn':[(.01,.64,.155,.835),(.174,.64,.355,.835),(.36,.64,.52,.835),(.53,.64,.73,.835),(.75,.64,.99,.835)]}.items():
+ for i,box in enumerate(boxes): save(clean(crop(c,box)),f'actors/{name}_{i:02}',True)
