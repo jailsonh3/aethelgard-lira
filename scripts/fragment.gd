@@ -40,7 +40,7 @@ func _physics_process(delta: float) -> void:
 
 	# Flash branco ao receber dano
 	if flash_timer > 0 and sprite:
-		var flash_intensity := clamp(flash_timer / 0.5, 0.0, 1.0)
+		var flash_intensity := clampf(flash_timer / 0.5, 0.0, 1.0)
 		sprite.modulate = Color(1, 0.5 + 0.5 * flash_intensity, 0.5 + 0.5 * flash_intensity, 1)
 	elif sprite and not is_dead:
 		sprite.modulate = Color(1, 1, 1, 1)
@@ -55,7 +55,7 @@ func _physics_process(delta: float) -> void:
 			if target and dist < DETECT_RANGE:
 				state = State.DETECT
 			else:
-				velocity.x = SPEED * patrol_dir
+				velocity.x = SPEED * patrol_dir * time_slow_factor
 				if is_on_wall():
 					patrol_dir *= -1
 				if sprite:
@@ -73,8 +73,8 @@ func _physics_process(delta: float) -> void:
 			if target and dist < ATTACK_RANGE:
 				state = State.ATTACK
 			elif target:
-				var dir: int = sign(target.global_position.x - global_position.x)
-				velocity.x = dir * CHASE_SPEED
+				var dir: float = signf(target.global_position.x - global_position.x)
+				velocity.x = dir * CHASE_SPEED * time_slow_factor
 				if sprite:
 					sprite.flip_h = velocity.x < 0
 			else:
@@ -103,7 +103,6 @@ func _physics_process(delta: float) -> void:
 
 	if not is_on_floor():
 		velocity.y += 900.0 * effective_delta
-	damage_cooldown = max(0.0, damage_cooldown - effective_delta)
 	move_and_slide()
 
 	if damage_cooldown <= 0:
