@@ -28,6 +28,9 @@ var _modulate_temporal := false
 @onready var attack_hitbox: Area2D = $AttackHitbox
 
 var spawn_position: Vector2
+var dash_remaining := 0.0
+var dash_cooldown := 0.0
+var dash_direction := 1.0
 
 var current_state: String = "idle"
 
@@ -90,10 +93,19 @@ func _physics_process(delta: float) -> void:
 	# Movimento horizontal
 	var speed := RUN_SPEED if Input.is_action_pressed("run") else SPEED
 	var dir := Input.get_axis("move_left", "move_right")
+	dash_cooldown = maxf(0.0, dash_cooldown - delta)
+	if Input.is_action_just_pressed("dash") and dash_cooldown <= 0 and not is_hurt:
+		dash_direction = signf(dir) if dir != 0 else (-1.0 if anim.flip_h else 1.0)
+		dash_remaining = 0.16
+		dash_cooldown = 0.65
 
 	if not is_attacking and not is_hurt:
 		velocity.x = move_toward(velocity.x, dir * speed, (1800.0 if dir != 0 else 2200.0) * delta)
 
+	if dash_remaining > 0:
+		dash_remaining -= delta
+		velocity.x = dash_direction * 480.0
+		velocity.y = 0.0
 	move_and_slide()
 	if global_position.y > spawn_position.y + 700:
 		die()
@@ -186,12 +198,14 @@ func _update_anim(dir: float) -> void:
 	if dir != 0 and not is_attacking and not is_hurt:
 		anim.flip_h = dir < 0
 func _configure_inputs() -> void:
-	for pair in [["move_left", KEY_LEFT], ["move_right", KEY_RIGHT], ["jump", KEY_W], ["time_slow", KEY_K]]:
+	if not InputMap.has_action("dash"):
+		InputMap.add_action("dash")
+	for pair in [["move_left", KEY_LEFT], ["move_right", KEY_RIGHT], ["jump", KEY_W], ["time_slow", KEY_K], ["dash", KEY_R], ["dash", KEY_SHIFT]]:
 		var event := InputEventKey.new()
 		event.physical_keycode = pair[1]
 		if not InputMap.action_has_event(pair[0], event):
 			InputMap.action_add_event(pair[0], event)
-	for pair in [["move_left", JOY_BUTTON_DPAD_LEFT], ["move_right", JOY_BUTTON_DPAD_RIGHT], ["jump", JOY_BUTTON_A], ["attack", JOY_BUTTON_X], ["time_slow", JOY_BUTTON_Y], ["run", JOY_BUTTON_RIGHT_SHOULDER]]:
+	for pair in [["move_left", JOY_BUTTON_DPAD_LEFT], ["move_right", JOY_BUTTON_DPAD_RIGHT], ["jump", JOY_BUTTON_A], ["attack", JOY_BUTTON_X], ["time_slow", JOY_BUTTON_Y], ["dash", JOY_BUTTON_RIGHT_SHOULDER]]:
 		var event := InputEventJoypadButton.new()
 		event.button_index = pair[1]
 		if not InputMap.action_has_event(pair[0], event):
